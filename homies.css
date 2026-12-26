@@ -44,7 +44,7 @@ a { color: var(--info); }
 .grow { flex: 1; }
 .btn-salir { background: rgba(255,255,255,.55); border: 0; border-radius: 99px; padding: 8px 14px; min-height: 40px; font-weight: 700; font-size: .88rem; display: inline-flex; gap: 6px; align-items: center; }
 
-main { max-width: 680px; margin: 0 auto; padding: 14px 12px 40px; }
+main { max-width: 680px; margin: 0 auto; padding: 14px 12px 0; }
 .card { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 20px 16px; margin-bottom: 14px; }
 .card.flat { box-shadow: none; border: 1px solid var(--line); }
 
@@ -57,10 +57,10 @@ main { max-width: 680px; margin: 0 auto; padding: 14px 12px 40px; }
 .stepper-names { display: none; }
 .regl-link { font-size: .88rem; padding: 4px 0; }
 
-.hero { text-align: center; padding-top: 26px; }
-.hero img { width: 132px; height: auto; margin-bottom: 8px; filter: brightness(0) opacity(.88); }
+.hero { text-align: center; padding-top: 16px; }
+.hero img { width: 104px; height: auto; margin-bottom: 2px; filter: brightness(0) opacity(.88); }
 .hero .kicker { font-family: var(--fun); font-weight: 700; letter-spacing: .28em; font-size: .85rem; color: var(--ink2); }
-.ed-strip { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 14px 0 18px; }
+.ed-strip { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 10px 0 14px; }
 .ed-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; background: var(--sand); font-weight: 700; font-size: .88rem; }
 .ed-chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--y)); }
 .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--sand); border-radius: 12px; padding: 4px; gap: 4px; margin: 4px 0 6px; }
@@ -244,11 +244,13 @@ details.pend { margin-top: 10px; }
 details.pend summary { cursor: pointer; font-weight: 800; font-size: .88rem; min-height: 40px; display: flex; align-items: center; gap: 6px; }
 details.pend ol { margin: 6px 0 0; padding-left: 20px; font-size: .85rem; color: var(--ink2); }
 details.pend li { margin-bottom: 6px; }
-footer { text-align: center; font-size: .8rem; color: var(--muted); padding: 10px 16px 30px; }
+footer { text-align: center; font-size: .8rem; color: var(--muted); padding: 0 16px 12px; }
 
 @media (min-width: 720px) {
   main { padding-top: 24px; }
   .card { padding: 28px 30px; }
+  .hero { padding-top: 26px; }
+  .hero img { width: 132px; }
   .sticky-actions { position: static; margin: 22px 0 0; padding: 0; background: none; }
   h1 { font-size: 2.1rem; }
   .stepper-names { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 6px; font-size: .72rem; font-weight: 700; color: var(--muted); }
@@ -265,6 +267,6 @@ footer { text-align: center; font-size: .8rem; color: var(--muted); padding: 10p
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-.credito { display: flex; align-items: center; justify-content: center; gap: 5px; width: fit-content; min-height: 44px; margin: 6px auto 0; color: inherit; text-decoration: none; }
+.credito { display: flex; align-items: center; justify-content: center; gap: 5px; width: fit-content; min-height: 44px; margin: -8px auto 0; color: inherit; text-decoration: none; }
 .credito img { height: 18px; width: auto; }
 .credito:hover span { text-decoration: underline; }
