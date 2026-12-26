@@ -163,10 +163,9 @@
         <label class="f" for="pw">Tu contraseña</label>
         <div class="pw-wrap">
           <input class="inp" id="pw" type="${S.pwVisible ? 'text' : 'password'}" autocomplete="off" autocapitalize="characters" spellcheck="false"
-            value="${esc(S.pass)}" data-field="pass" aria-describedby="pwHelp${S.err ? ' pwErr' : ''}" ${S.err ? 'aria-invalid="true"' : ''}>
+            value="${esc(S.pass)}" data-field="pass" ${S.err ? 'aria-describedby="pwErr" aria-invalid="true"' : ''}>
           <button type="button" data-act="verPw" aria-label="${S.pwVisible ? 'Ocultar' : 'Mostrar'} contraseña">${ic(S.pwVisible ? 'eyeOff' : 'eye')}</button>
         </div>
-        <p class="help" id="pwHelp">Es una sola contraseña para todas las ediciones. Te la manda Casa ÖKO por WhatsApp.</p>
         ${S.err ? `<p class="err" id="pwErr">${ic('alert')}<span>${S.err}</span></p>` : ''}
         <div style="margin-top:16px">${btnBusy('entrar', reg ? 'Entrar y registrarme' : 'Ver mi registro', 'y block', 'data-act="entrar"')}</div>
       </div>
@@ -415,8 +414,8 @@
     const seats = L.mapa.map(m => {
       const sel = String(L.mesa) === String(m.num);
       const st = sel ? 'sel' : m.estado;
-      const tag = m.tam === 'chico' ? 'CH' : m.comp ? '½' : '';
-      const lbl = `Mesa ${m.num}, ${m.tam === 'chico' ? 'chica' : 'grande'}${m.comp && m.tam !== 'chico' ? ', se puede compartir' : ''}: ${
+      const tag = m.tam === 'chico' ? 'CH' : m.comp && L.comp ? '½' : '';
+      const lbl = `Mesa ${m.num}, ${m.tam === 'chico' ? 'chica' : 'grande'}${m.comp && L.comp && m.tam !== 'chico' ? ', se puede compartir' : ''}: ${
         sel ? 'tu selección' : { libre: 'disponible', ocupada: 'ocupada', otra: 'de otra categoría', nofit: 'no aplica para lo que elegiste' }[m.estado]}`;
       const act = m.estado === 'libre' ? (soloConsulta ? '' : `data-act="mesa" data-arg="${m.num}"`)
         : m.estado === 'ocupada' || (m.estado === 'otra' && m.cat) ? `data-act="verMesa" data-arg="${m.num}"` : '';
@@ -434,7 +433,7 @@
       <span><i style="background:#9c958a"></i>Ocupada</span>
       <span><i style="background:repeating-linear-gradient(135deg,#ece6da 0 4px,#d9d1c3 4px 8px)"></i>Otra categoría</span>
       <span><i style="background:#ece6da"></i>No aplica</span>
-      <span><b>CH</b> chica · <b>½</b> compartible</span>
+      <span><b>CH</b> chica${L.comp ? ' · <b>½</b> compartible' : ''}</span>
     </div>`;
   }
 
@@ -688,7 +687,7 @@
     try {
       const [res] = await Promise.all([api.verificarContrasena(pass), S.eds.length ? null : cargarEdiciones()]);
       S.busy = '';
-      if (!res || !res.ok) { S.err = passMala(res) ? 'No reconocemos esa contraseña. Revisa mayúsculas y números, o escríbele a Casa ÖKO.' : (res && res.mensaje) || 'No pudimos revisar tu contraseña. Intenta de nuevo.'; return render(); }
+      if (!res || !res.ok) { S.err = passMala(res) ? 'Contraseña incorrecta.' : (res && res.mensaje) || 'No pudimos revisar tu contraseña. Intenta de nuevo.'; return render(); }
       if (S.edsFalla) { S.err = 'No pudimos cargar las ediciones. Revisa tu internet e intenta de nuevo.'; return render(); }
       S.pass = pass; S.h = res; S.sel = []; S.lug = {}; S.acepta = {}; S.emailRevisado = ''; S.emailSug = null; S.errores = {};
       S.datos = Object.assign({ nombre: '', marca: '', email: '', celular: '', instagram: '' }, res.datos || {});
@@ -717,9 +716,10 @@
     go('registro');
     if (res && !res.ok) toast(res.mensaje || 'No pudimos actualizar tu registro. Intenta de nuevo.');
   }
+  const sinEmojis = t => String(t || '').replace(/(?:(?![©®™])[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200D\uFE0F\u20E3])+[ \t]*/gu, '').trim();
   async function asegurarReglamentos() {
     await Promise.all(S.sel.filter(id => !S.reglamentos[id]).map(async id => {
-      try { const r = await api.getReglamento(id); S.reglamentos[id] = (Array.isArray(r) ? r : []).filter(x => String(x.seccion || '').trim() || String(x.texto || '').trim()); }
+      try { const r = await api.getReglamento(id); S.reglamentos[id] = (Array.isArray(r) ? r : []).map(x => ({ seccion: sinEmojis(x.seccion), texto: sinEmojis(x.texto) })).filter(x => x.seccion || x.texto); }
       catch (e) { console.error('[getReglamento]', e); S.reglamentos[id] = []; }
     }));
     if (S.view === 'reglamento') render();
