@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F6BA0E">
+  <title>Registro de homies · Casa ÖKO</title>
+  <link rel="icon" type="image/png" href="img/casa-oko-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="homies.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-in">
+      <button class="brand" type="button" data-act="inicio" aria-label="Casa ÖKO · volver al inicio">
+        <img src="img/casa-oko-logo.png" alt="" width="52" height="34">
+        <div class="text-left"><b>Casa ÖKO</b><span>Homies</span></div>
+      </button>
+      <div class="grow"></div>
+      <button class="btn-salir" type="button" id="btnSalir" data-act="salir" hidden>Salir</button>
+    </div>
+  </header>
+
+  <main id="app" aria-live="polite"></main>
+
+  <div id="modalRoot"></div>
+  <div id="espera" class="espera" role="status" aria-live="assertive" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <footer>
+    Bazar Casa ÖKO
+    <a class="credito" href="https://www.instagram.com/faudesi_/" target="_blank" rel="noopener" aria-label="Sistema desarrollado por Faudesi (abre Instagram)">
+      <span>Sistema desarrollado por</span>
+      <img src="img/faudesi-logo.svg" alt="" width="63" height="18">
+    </a>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="homies-api.js"></script>
+  <script src="homies.js"></script>
+</body>
+</html>
