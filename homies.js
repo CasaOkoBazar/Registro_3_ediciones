@@ -20,12 +20,12 @@
     acepta: {},              // reglamentos aceptados
     datos: { nombre: '', marca: '', email: '', celular: '', instagram: '' }, errores: {}, emailRevisado: '', emailSug: null,
     li: 0, lug: {},          // lugar por edición
-    pagoItems: [], pagoFlujo: 'registro', archivos: {}, pagoMsg: '',
+    pagoItems: [], pagoFlujo: 'registro', archivos: {}, montos: {}, montoErr: {}, pagoMsg: '',
     mapaEd: null             // edición que ve en modo consulta
   };
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const money = n => '$' + Number(n || 0).toLocaleString('es-MX');
+  const money = n => '$' + Number(n || 0).toLocaleString('es-MX', Number.isInteger(Number(n || 0)) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   const getEd = id => S.eds.find(e => e.id === id);
   const ordenEd = id => S.eds.findIndex(e => e.id === id);
@@ -478,6 +478,20 @@
     const it = S.pagoItems;
     return REGLAS.PAGO_UNICO_VARIAS || it.length < 2 ? [it] : it.map(i => [i]);
   }
+  const leerMonto = t => { const x = String(t || '').replace(/[$\s,]/g, ''); return /^\d+(\.\d{1,2})?$/.test(x) ? Number(x) : 0; };
+  const porPagar = i => Math.max(0, i.total - (i.yaPagado || 0));
+  function repartir(items, monto) {
+    const cent = n => Math.round(n * 100), out = {}; let queda = cent(monto);
+    items.forEach(i => { const x = Math.min(queda, cent(i.monto)); out[i.uid] = x; queda -= x; });
+    items.forEach(i => { const x = Math.min(queda, cent(porPagar(i)) - out[i.uid]); out[i.uid] += x; queda -= x; });
+    Object.keys(out).forEach(k => { out[k] /= 100; });
+    return out;
+  }
+  function errorMonto(k) {
+    const n = leerMonto(S.montos[k]), max = slotsPago()[k].reduce((a, i) => a + porPagar(i), 0);
+    if (!n) return 'Escribe cuánto transferiste, solo con números.';
+    return n > max ? `El monto es mayor a lo que falta por pagar (${money(max)}).` : '';
+  }
   function concepto(items) {
     const marca = (S.datos.marca || (S.h.datos && S.h.datos.marca) || '').trim();
     const varias = S.pagoItems.length > 1;
@@ -516,7 +530,10 @@
           ${f ? `<span class="big-ico" style="color:var(--ink)">${ic('file')}</span><b>${esc(f.file.name)}</b><br><span class="small">${f.file.size < 1024 * 1024 ? Math.max(1, Math.round(f.file.size / 1024)) + ' KB' : (f.file.size / 1024 / 1024).toFixed(1) + ' MB'} · toca para cambiarlo</span>
                  ${f.preview ? `<br><img src="${f.preview}" alt="Vista previa del comprobante">` : ''}`
               : `<span class="big-ico">${ic('upload')}</span><b>Sube tu comprobante${slots.length > 1 ? ' ' + (k + 1) : ''}</b><br><span class="small muted">Foto o captura (JPG, PNG) o PDF, máx. 10 MB</span>`}
-        </label>`;
+        </label>
+        <label class="f" for="monto_${k}">¿Cuánto transferiste?</label>
+        <div class="monto-wrap"><span aria-hidden="true">$</span><input class="inp" id="monto_${k}" type="text" inputmode="decimal" autocomplete="off" maxlength="12" data-field="monto.${k}" value="${esc(S.montos[k] || '')}" ${S.montoErr[k] ? `aria-invalid="true" aria-describedby="e_monto_${k}"` : ''}></div>
+        ${S.montoErr[k] ? `<p class="err" id="e_monto_${k}">${ic('alert')}<span>${S.montoErr[k]}</span></p>` : ''}`;
       }).join('')}
       ${S.pagoMsg ? `<div class="msg bad">${ic('alert')}<div>${esc(S.pagoMsg)}</div></div>` : ''}
       <div class="actions" style="flex-direction:column">
@@ -543,7 +560,7 @@
         <div><b class="fun" style="font-size:1.2rem">${esc(e.mes)}</b>${e.sede ? `<span class="small muted"> · ${esc(e.sede)}</span>` : ''}<br><span class="small"><b>${tipoMesaTxt(L.tam, L.comp)}</b><br>${diasTxt(L.dia, e)}</span>
         <div style="margin-top:6px">${pctChip(i.pct)}</div></div>
         <div class="mesa-big"><span>Mesa</span><b>${esc(i.mesa)}</b></div></div>
-        <div class="small" style="margin-top:8px">Total ${money(i.total)}${conPago && i.monto ? ` · comprobante enviado por ${money(i.monto)}` : ''}</div></div>`; }).join('')}
+        <div class="small" style="margin-top:8px">Total ${money(i.total)}${conPago && i.enviado ? ` · comprobante enviado por ${money(i.enviado)}` : ''}</div></div>`; }).join('')}
       <p class="small" style="margin-top:14px">Enviaremos la información de tu registro a <b>${esc(d.email)}</b>. Revisa también tu carpeta de Spam.</p>
       ${sug ? `<div class="msg warn">${ic('alert')}<div>Ojo: tu correo podría estar mal escrito (¿${esc(sug)}?). Si no te llega, avísale a Casa ÖKO por WhatsApp.</div></div>` : ''}
       <div class="actions" style="flex-direction:column">
@@ -554,11 +571,12 @@
   }
 
   const sumaPagos = (r, estado) => r.pagos.filter(p => p.estado === estado).reduce((a, p) => a + p.monto, 0);
+  const anticipoPend = r => Math.max(0, Math.ceil(r.total * r.anticipoPct / 100) - sumaPagos(r, 'validado') - sumaPagos(r, 'en_revision'));
   function cobertura(r) {
     const val = sumaPagos(r, 'validado'), rev = sumaPagos(r, 'en_revision'), anticipo = Math.ceil(r.total * r.anticipoPct / 100);
     if (val >= r.total) return '<span class="chip ok">Cubierta</span>';
     if (val >= anticipo) return '<span class="chip info">Anticipo cubierto</span>';
-    return rev ? '<span class="chip warn">En revisión</span>' : '<span class="chip bad">Anticipo pendiente</span>';
+    return rev ? '<span class="chip warn">En revisión</span>' : ''; // el anticipo pendiente ya se lee con su monto
   }
   function estadoCuenta(regs) {
     const suma = f => regs.reduce((a, r) => a + f(r), 0);
@@ -572,8 +590,8 @@
         <tr><td>En revisión</td><td class="num">${money(rev)}</td></tr>
         <tr class="total"><td>Faltante</td><td class="num${falta ? ' falta' : ''}">${money(falta)}</td></tr>
       </tbody></table>
-      <ul class="pay-list">${regs.map(r => { const e = getEd(r.edicion), f = Math.max(0, r.total - sumaPagos(r, 'validado') - sumaPagos(r, 'en_revision'));
-        return `<li><span><b>${esc(e.mes)}</b><br><span class="small muted">${f ? `Faltante: <span class="falta">${money(f)}</span> de ${money(r.total)}` : `Total ${money(r.total)}`}</span></span>${cobertura(r)}</li>`; }).join('')}</ul>
+      <ul class="pay-list">${regs.map(r => { const e = getEd(r.edicion), a = anticipoPend(r), f = Math.max(0, r.total - sumaPagos(r, 'validado') - sumaPagos(r, 'en_revision'));
+        return `<li><span><b>${esc(e.mes)}</b><br><span class="small muted">${a ? `Anticipo pendiente: <span class="falta">${money(a)}</span><br>` : f ? `Por liquidar: <span class="falta">${money(f)}</span><br>` : ''}Total: ${money(r.total)}</span></span>${cobertura(r)}</li>`; }).join('')}</ul>
     </section>`;
   }
   function tarjetaRegistro(r) {
@@ -581,14 +599,14 @@
     const val = r.pagos.filter(p => p.estado === 'validado').reduce((a, p) => a + p.monto, 0);
     const rev = r.pagos.filter(p => p.estado === 'en_revision').reduce((a, p) => a + p.monto, 0);
     const falta = Math.max(0, r.total - val - rev);
-    const anticipo = Math.ceil(r.total * r.anticipoPct / 100);
+    const pend = anticipoPend(r);
     const pv = r.total ? Math.round(val / r.total * 100) : 0, pr = r.total ? Math.round(rev / r.total * 100) : 0;
     const faltante = `<span class="owe">Faltante por liquidar: <span class="falta">${money(falta)}</span></span><br><span class="small muted">Fecha límite de pago: antes del ${esc(e.sabado.toLowerCase())}</span>`;
     let estado;
     if (!falta && !rev) estado = `<span class="owe ok">Pago completo validado</span>`;
     else if (!falta) estado = `<span class="owe">Comprobante de ${money(rev)} en revisión</span>`;
     else if (rev) estado = `<span class="owe">Comprobante de ${money(rev)} en revisión</span><br>${faltante}`;
-    else if (val + rev === 0) estado = `<span class="owe">Anticipo pendiente: <span class="falta">${money(anticipo)}</span></span>`;
+    else if (pend) estado = `<span class="owe">Anticipo pendiente: <span class="falta">${money(pend)}</span></span>`;
     else estado = `${faltante}`;
     return `<article class="reg-card" style="--c:${e.color}">
       <div class="reg-head"><div><b class="fun" style="font-size:1.25rem">${esc(e.mes)}</b><br>
@@ -602,7 +620,7 @@
       </ul>
       <div class="progress" role="img" aria-label="Pagado ${pv}%, en revisión ${pr}%"><div class="p-ok" style="width:${pv}%"></div><div class="p-rev" style="width:${pr}%"></div></div>
       <div class="small">${estado}</div>
-      ${falta && !rev ? `<button class="btn y sm" style="margin-top:10px" type="button" data-act="pagarRegistro" data-arg="${esc(r.uid)}">${ic('upload', 'sm')} ${val ? 'Subir comprobante de liquidación' : 'Subir comprobante de anticipo'}</button>` : ''}
+      ${falta && !rev ? `<button class="btn y sm" style="margin-top:10px" type="button" data-act="pagarRegistro" data-arg="${esc(r.uid)}">${ic('upload', 'sm')} ${pend ? 'Subir comprobante de anticipo' : 'Subir comprobante de liquidación'}</button>` : ''}
     </article>`;
   }
 
@@ -745,7 +763,7 @@
   }
 
   async function prepararPago(items, flujo) {
-    S.pagoItems = items; S.pagoFlujo = flujo; S.archivos = {}; S.pagoMsg = ''; S.pagoEnviado = false;
+    S.pagoItems = items; S.pagoFlujo = flujo; S.archivos = {}; S.montos = {}; S.montoErr = {}; S.pagoMsg = ''; S.pagoEnviado = false;
     try { S.cfgPago = await configDe(items[0].ed); } catch (e) { console.error('[getConfig]', e); S.cfgPago = {}; }
     go('pago');
   }
@@ -783,7 +801,7 @@
     if (S.li < S.sel.length - 1) { S.li++; go('lugar'); cargarLugar(S.sel[S.li]); return; }
     const items = S.sel.filter(id => S.lug[id] && S.lug[id].guardado).map(id => {
       const x = S.lug[id], anticipo = Math.ceil(x.total * x.pct / 100);
-      return { ed: id, uid: x.uid, mesa: String(x.mesa), total: x.total, pct: x.pct, pagado: Math.min(x.pagado || 0, anticipo),
+      return { ed: id, uid: x.uid, mesa: String(x.mesa), total: x.total, pct: x.pct, pagado: Math.min(x.pagado || 0, anticipo), yaPagado: x.pagado || 0,
                monto: Math.max(0, anticipo - (x.pagado || 0)), tipo: 'anticipo', tam: x.tam, comp: x.comp, dia: x.dia };
     });
     if (!items.length) return irRegistro();
@@ -825,15 +843,18 @@
       const marca = (S.datos.marca || '').trim();
       for (let k = 0; k < slots.length; k++) {
         const f = S.archivos[k].file, b64 = await leerBase64(f);
-        const subidos = S.archivos[k].subidos = S.archivos[k].subidos || {}; // si falla a la mitad, no se sube dos veces
-        await Promise.all(slots[k].filter(i => !subidos[i.uid]).map(async i => { // cada edición es un servidor distinto
-          const res = await api.guardarComprobante(i.ed, i.uid, b64, f.name, f.type || 'application/octet-stream', marca, i.mesa);
+        const total = leerMonto(S.montos[k]);
+        if (S.archivos[k].total !== total) { S.archivos[k].total = total; S.archivos[k].subidos = {}; } // si corrige el monto, se manda todo de nuevo
+        const subidos = S.archivos[k].subidos, parte = repartir(slots[k], total);
+        slots[k].forEach(i => { i.enviado = parte[i.uid]; });
+        await Promise.all(slots[k].filter(i => i.enviado > 0 && !subidos[i.uid]).map(async i => { // cada edición es un servidor distinto
+          const res = await api.guardarComprobante(i.ed, i.uid, b64, f.name, f.type || 'application/octet-stream', marca, i.mesa, i.enviado, total);
           if (!res || !res.ok) throw new Error((res && (res.mensaje || res.error)) || 'No se pudo subir');
           subidos[i.uid] = true;
         }));
       }
       if (S.pagoFlujo === 'registro') {
-        await Promise.all(S.pagoItems.map(i => api.enviarConfirmacion(i.ed, i.uid)));
+        await Promise.all(S.pagoItems.filter(i => i.enviado > 0).map(i => api.enviarConfirmacion(i.ed, i.uid)));
       }
       S.busy = ''; S.pagoEnviado = true;
       if (S.pagoFlujo === 'registro') {
@@ -930,14 +951,20 @@
       S.archivos[k] = entry;
       render();
     },
-    enviarPago: () => conEspera('Enviando tu comprobante', enviarPago),
+    enviarPago: () => {
+      S.montoErr = {};
+      slotsPago().forEach((s, k) => { const e = errorMonto(k); if (e) S.montoErr[k] = e; });
+      const mal = Object.keys(S.montoErr)[0];
+      if (mal != null) { render(); const x = document.getElementById('monto_' + mal); if (x) x.focus(); return; }
+      conEspera('Enviando tu comprobante', enviarPago);
+    },
     copiar: (k, el) => copiar(k, el),
     pagarRegistro: uid => conEspera('Cargando los datos de pago', async () => {
       const r = S.h.registros.find(x => x.uid === uid); if (!r) return;
       const pagado = r.pagos.reduce((a, p) => a + Number(p.monto || 0), 0), anticipo = Math.ceil(r.total * r.anticipoPct / 100);
       const tipo = pagado < anticipo ? 'anticipo' : 'liquidacion';
       const monto = tipo === 'anticipo' ? anticipo - pagado : r.total - pagado;
-      await prepararPago([{ ed: r.edicion, uid: r.uid, mesa: r.mesa, total: r.total, pct: r.anticipoPct, pagado: tipo === 'anticipo' ? pagado : 0, monto, tipo, tam: r.tamano, comp: r.compartida === 'si', dia: r.dias }], 'liquidacion');
+      await prepararPago([{ ed: r.edicion, uid: r.uid, mesa: r.mesa, total: r.total, pct: r.anticipoPct, pagado: tipo === 'anticipo' ? pagado : 0, yaPagado: pagado, monto, tipo, tam: r.tamano, comp: r.compartida === 'si', dia: r.dias }], 'liquidacion');
     }),
     pedirTercera: ed => modalTercera(ed),
     enviarTercera: ed => conEspera('Enviando tu solicitud', async () => {
@@ -1004,6 +1031,11 @@
     const f = ev.target.dataset && ev.target.dataset.field;
     if (!f) return;
     if (f === 'pass') { S.pass = ev.target.value; return; }
+    if (f.startsWith('monto.')) {
+      const k = f.slice(6); S.montos[k] = ev.target.value;
+      if (S.montoErr[k]) { delete S.montoErr[k]; ev.target.removeAttribute('aria-invalid'); const e = document.getElementById('e_monto_' + k); if (e) e.remove(); }
+      return;
+    }
     if (f.startsWith('datos.')) {
       const k = f.slice(6); S.datos[k] = ev.target.value;
       if (S.errores[k]) { delete S.errores[k]; ev.target.removeAttribute('aria-invalid'); const e = document.getElementById('e_' + k); if (e) e.remove(); }

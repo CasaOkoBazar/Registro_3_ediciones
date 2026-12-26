@@ -66,8 +66,8 @@
       getPrecio:      (ed, dia, tipo, compartida) => get(urlEdicion(ed), 'getPrecio', { dia, tipo, compartida: String(!!compartida) }),
       getCupos:       lectura(ed => get(urlEdicion(ed), 'getCupos')),
       guardarRegistro:    escritura((ed, form) => post(urlEdicion(ed), 'guardarRegistro', { form })),
-      guardarComprobante: escritura((ed, uid, base64, filename, mimeType, marca, lugar) =>
-                            post(urlEdicion(ed), 'guardarComprobante', { uid, base64, filename, mimeType, marca, lugar })),
+      guardarComprobante: escritura((ed, uid, base64, filename, mimeType, marca, lugar, monto, montoTotal) =>
+                            post(urlEdicion(ed), 'guardarComprobante', { uid, base64, filename, mimeType, marca, lugar, monto, montoTotal })),
       enviarConfirmacion: escritura((ed, uid) => post(urlEdicion(ed), 'enviarConfirmacion', { uid }))
     };
   }

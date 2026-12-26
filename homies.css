@@ -72,6 +72,9 @@ label.f { display: block; font-weight: 800; margin: 16px 0 6px; font-size: .95re
 .inp { width: 100%; min-height: 48px; padding: 12px 14px; border: 1.5px solid #cfc6b8; border-radius: var(--r-sm); background: #fffdf9; font-size: 1rem; transition: border-color .15s, box-shadow .15s; }
 .inp:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(246,186,14,.45); background: #fff; }
 .inp[aria-invalid="true"] { border-color: var(--bad); }
+.monto-wrap { position: relative; }
+.monto-wrap span { position: absolute; left: 14px; top: 0; line-height: 48px; font-weight: 800; }
+.monto-wrap .inp { padding-left: 30px; font-weight: 700; }
 .pw-wrap { position: relative; }
 .pw-wrap .inp { padding-right: 56px; font-family: ui-monospace, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; }
 .pw-wrap button { position: absolute; right: 4px; top: 4px; width: 44px; height: 40px; border: 0; background: none; border-radius: 8px; display: grid; place-items: center; color: var(--ink2); }
@@ -196,6 +199,7 @@ label.f { display: block; font-weight: 800; margin: 16px 0 6px; font-size: .95re
 .dominios button:hover { border-color: var(--ink); background: var(--y-soft); }
 .concepto .v { font-family: ui-monospace, Consolas, monospace; font-weight: 800; font-size: 1.05rem; }
 .upload { display: block; margin-top: 12px; border: 2px dashed #cdc4b5; border-radius: 14px; padding: 20px 14px; text-align: center; background: #fdfbf7; cursor: pointer; }
+.upload b { overflow-wrap: anywhere; }
 .upload:hover { background: var(--sand); }
 .upload.has { border-color: var(--ink); background: #fff; border-style: solid; }
 .upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
