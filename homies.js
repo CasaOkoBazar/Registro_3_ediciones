@@ -14,7 +14,7 @@
   const $app = document.getElementById('app');
 
   const S = {
-    view: 'inicio', modoInicio: 'registrar', pass: '', pwVisible: false, err: '', busy: '',
+    view: 'inicio', pass: '', pwVisible: false, err: '', busy: '',
     eds: [], reglamentos: {}, h: null,
     sel: [],                 // ediciones nuevas, en el orden en que las tocó (la primera lleva el 50%)
     acepta: {},              // reglamentos aceptados
@@ -146,18 +146,12 @@
   }
 
   function vInicio() {
-    const reg = S.modoInicio === 'registrar';
     return `<section class="card hero">
       <img src="img/casa-oko-logo.png" alt="Casa ÖKO" width="132" height="87">
       <div class="kicker">BAZAR CASA ÖKO</div>
       <h1>¡Hola, homie!</h1>
       <p class="muted">Registro de ediciones</p>
       <div class="ed-strip">${S.eds.map(e => `<span class="ed-chip" style="--c:${e.color}"><i></i>${esc(e.mes)} ${e.diaSab}–${e.diaDom}${e.sede ? ` · ${esc(e.sede)}` : ''}</span>`).join('')}</div>
-
-      <div class="seg" role="group" aria-label="¿Qué quieres hacer?">
-        <button type="button" aria-pressed="${reg}" data-act="modoInicio" data-arg="registrar">Registrarme</button>
-        <button type="button" aria-pressed="${!reg}" data-act="modoInicio" data-arg="consultar">Consultar mi registro</button>
-      </div>
 
       <div class="text-left">
         <label class="f" for="pw">Tu contraseña</label>
@@ -167,7 +161,7 @@
           <button type="button" data-act="verPw" aria-label="${S.pwVisible ? 'Ocultar' : 'Mostrar'} contraseña">${ic(S.pwVisible ? 'eyeOff' : 'eye')}</button>
         </div>
         ${S.err ? `<p class="err" id="pwErr">${ic('alert')}<span>${S.err}</span></p>` : ''}
-        <div style="margin-top:16px">${btnBusy('entrar', reg ? 'Entrar y registrarme' : 'Ver mi registro', 'y block', 'data-act="entrar"')}</div>
+        <div style="margin-top:16px">${btnBusy('entrar', 'Entrar', 'y block', 'data-act="entrar"')}</div>
       </div>
     </section>
     `;
@@ -709,7 +703,6 @@
       if (S.edsFalla) { S.err = 'No pudimos cargar las ediciones. Revisa tu internet e intenta de nuevo.'; return render(); }
       S.pass = pass; S.h = res; S.sel = []; S.lug = {}; S.acepta = {}; S.emailRevisado = ''; S.emailSug = null; S.errores = {};
       S.datos = Object.assign({ nombre: '', marca: '', email: '', celular: '', instagram: '' }, res.datos || {});
-      if (S.modoInicio === 'consultar') { go('registro'); return; }
       if (res.registros.length) { go('registro'); toast(`Bienvenido de nuevo. Tienes ${res.registros.length === 1 ? '1 edición registrada' : res.registros.length + ' ediciones registradas'}.`); return; }
       iniciarEdiciones();
       toast(`¡Hola, homie!${res.categoria ? ' · ' + res.categoria : ''}`);
@@ -730,7 +723,7 @@
     S.busy = 'registro';
     const res = await (S.refresco || refrescarHomie());
     S.busy = '';
-    if (passMala(res)) { salir(); S.err = 'Tu contraseña ya no es válida. Escríbele a Casa ÖKO.'; render(); return; }
+    if (passMala(res)) { salir(); S.err = 'Tu contraseña ya no es válida. Contacta a Casa ÖKO.'; render(); return; }
     go('registro');
     if (res && !res.ok) toast(res.mensaje || 'No pudimos actualizar tu registro. Intenta de nuevo.');
   }
@@ -891,7 +884,6 @@
     go: v => go(v),
     irPaso: v => { if (!S.busy && !hayApartadas()) go(v); },
     verRegl: () => modalReglamento(),
-    modoInicio: m => { S.modoInicio = m; S.err = ''; render(); },
     verPw: () => { S.pwVisible = !S.pwVisible; render(); const pw = document.getElementById('pw'); pw.focus(); pw.setSelectionRange(pw.value.length, pw.value.length); },
     entrar: () => conEspera('Revisando tu contraseña', entrar),
     irRegistro: () => conEspera('Cargando tu registro', irRegistro),

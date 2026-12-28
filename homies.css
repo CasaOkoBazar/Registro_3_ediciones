@@ -63,9 +63,6 @@ main { max-width: 680px; margin: 0 auto; padding: 14px 12px 0; }
 .ed-strip { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 10px 0 14px; }
 .ed-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; background: var(--sand); font-weight: 700; font-size: .88rem; }
 .ed-chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--y)); }
-.seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--sand); border-radius: 12px; padding: 4px; gap: 4px; margin: 4px 0 6px; }
-.seg button { border: 0; background: transparent; border-radius: 9px; min-height: 44px; font-weight: 800; color: var(--ink2); font-size: .95rem; }
-.seg button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(31,26,22,.12); }
 .text-left { text-align: left; }
 
 label.f { display: block; font-weight: 800; margin: 16px 0 6px; font-size: .95rem; }
