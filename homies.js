@@ -220,7 +220,7 @@
   const chipSolicitud = s => s.estado === 'aprobada' ? '<span class="chip ok">Solicitud aprobada</span>'
     : s.estado === 'rechazada' ? '<span class="chip bad">Por ahora no hay lugar</span>'
     : `<span class="chip warn">${ic('clock', 'sm')} En lista de espera</span>`;
-  const TXT_ESPERA = 'Gracias por tu solicitud. Estás en la lista de espera. En cuanto veamos disponibilidad, te notificaremos por correo el estatus de tu solicitud. ¡Estate atento! Si no ves el correo, revisa tu carpeta de Spam.';
+  const TXT_ESPERA = 'Gracias por tu solicitud. Estás en la lista de espera. En cuanto veamos disponibilidad, te notificaremos por correo el estatus de tu solicitud. Si no ves el correo, revisa tu carpeta de Spam.';
 
   function gruposReglamento() {
     const out = [];
@@ -237,7 +237,7 @@
     const grupos = gruposReglamento(), max = maxEdiciones();
     return `<section class="card">
       <h2>${grupos.length > 1 ? 'Reglamentos' : 'Reglamento'}</h2>
-      <p class="muted">${grupos.length > 1 ? 'Cada sede tiene su reglamento. Léelos con calma y acepta cada uno.' : 'Léelo con calma antes de continuar.'}</p>
+      <p class="muted">${grupos.length > 1 ? 'Cada sede tiene su reglamento. Lee y acepta cada uno antes de continuar.' : 'Lee el reglamento completo antes de continuar.'}</p>
       <div class="rules-box small"><b>Reglas de participación</b><ul>
         <li>Una sola contraseña para todas las ediciones.</li>
         <li>Puedes participar en hasta ${maxBase() + aprobadas()} ediciones.${max < S.eds.length ? ` Para participar en ${max === 2 ? 'una tercera' : 'otra más'}, es necesario enviar una solicitud.` : ''}</li>
@@ -266,8 +266,8 @@
         ${E[id] ? `aria-invalid="true" aria-describedby="e_${id}"` : help ? `aria-describedby="h_${id}"` : ''}>
       ${E[id] ? `<p class="err" id="e_${id}">${ic('alert')}<span>${E[id]}</span></p>` : help ? `<p class="help" id="h_${id}">${help}</p>` : ''}`;
     return `<section class="card">
-      <h2>Cuéntanos de ti</h2>
-      ${S.h && S.h.datos ? `<div class="msg ok"><div>Ya teníamos tus datos de antes. Revisa que sigan bien.</div></div>` : '<p class="muted">Con estos datos te confirmamos tu lugar.</p>'}
+      <h2>Datos de registro</h2>
+      ${S.h && S.h.datos ? `<div class="msg ok"><div>Contamos con tus datos registrados. Verifica que estén actualizados.</div></div>` : '<p class="muted">Con estos datos te confirmamos tu lugar.</p>'}
       ${S.datosMsg ? `<div class="msg bad" role="alert">${ic('alert')}<div>${esc(S.datosMsg)}</div></div>` : ''}
       ${f('nombre', 'Tu nombre', 'text', 'Nombre y apellido', 'autocomplete="name"')}
       ${f('marca', 'Nombre de tu marca', 'text', 'Como aparece en tu Instagram', 'autocomplete="organization"')}
@@ -489,7 +489,7 @@
   }
   function errorMonto(k) {
     const n = leerMonto(S.montos[k]), max = slotsPago()[k].reduce((a, i) => a + porPagar(i), 0);
-    if (!n) return 'Escribe cuánto transferiste, solo con números.';
+    if (!n) return 'Ingresa el monto transferido, solo con números.';
     return n > max ? `El monto es mayor a lo que falta por pagar (${money(max)}).` : '';
   }
   function concepto(items) {
@@ -531,7 +531,7 @@
                  ${f.preview ? `<br><img src="${f.preview}" alt="Vista previa del comprobante">` : ''}`
               : `<span class="big-ico">${ic('upload')}</span><b>Sube tu comprobante${slots.length > 1 ? ' ' + (k + 1) : ''}</b><br><span class="small muted">Foto o captura (JPG, PNG) o PDF, máx. 10 MB</span>`}
         </label>
-        <label class="f" for="monto_${k}">¿Cuánto transferiste?</label>
+        <label class="f" for="monto_${k}">Monto transferido</label>
         <div class="monto-wrap"><span aria-hidden="true">$</span><input class="inp" id="monto_${k}" type="text" inputmode="decimal" autocomplete="off" maxlength="12" data-field="monto.${k}" value="${esc(S.montos[k] || '')}" ${S.montoErr[k] ? `aria-invalid="true" aria-describedby="e_monto_${k}"` : ''}></div>
         ${S.montoErr[k] ? `<p class="err" id="e_monto_${k}">${ic('alert')}<span>${S.montoErr[k]}</span></p>` : ''}`;
       }).join('')}
@@ -562,7 +562,7 @@
         <div class="mesa-big"><span>Mesa</span><b>${esc(i.mesa)}</b></div></div>
         <div class="small" style="margin-top:8px">Total ${money(i.total)}${conPago && i.enviado ? ` · comprobante enviado por ${money(i.enviado)}` : ''}</div></div>`; }).join('')}
       <p class="small" style="margin-top:14px">Enviaremos la información de tu registro a <b>${esc(d.email)}</b>. Revisa también tu carpeta de Spam.</p>
-      ${sug ? `<div class="msg warn">${ic('alert')}<div>Ojo: tu correo podría estar mal escrito (¿${esc(sug)}?). Si no te llega, avísale a Casa ÖKO por WhatsApp.</div></div>` : ''}
+      ${sug ? `<div class="msg warn">${ic('alert')}<div>Verifica tu correo electrónico (¿${esc(sug)}?). Si no recibes la información, comunícate con Casa ÖKO por WhatsApp.</div></div>` : ''}
       <div class="actions" style="flex-direction:column">
         <button class="btn y block" type="button" data-act="irRegistro">Ver mi registro</button>
         ${restantes > 0 && mias.size < maxEdiciones() ? `<button class="btn ghost block" type="button" data-act="otraEdicion">${ic('plus')} Quiero participar en otra edición</button>` : ''}
@@ -691,7 +691,7 @@
   function modalTercera(ed) {
     const e = getEd(ed);
     modal(`<h3 id="mTitle">¿Quieres participar también en ${esc(e.mes)}?</h3>
-      <p>Ya elegiste ${maxEdiciones()} ediciones. Para una tercera le mandamos una solicitud a Casa ÖKO. Si se aprueba, entras con tu misma contraseña y apartas tu mesa.</p>
+      <p>Ya elegiste ${maxEdiciones()} ediciones. Para participar en una tercera, es necesario enviar una solicitud a Casa ÖKO. Si se aprueba, entras con tu misma contraseña y apartas tu mesa.</p>
       <div class="msg info">${ic('info')}<div>${esc(e.mes)} · ${fechasSede(e)}</div></div>
       <div class="actions" style="flex-direction:column">
         ${btnBusy('tercera', 'Enviar solicitud a Casa ÖKO', 'y block', `data-act="enviarTercera" data-arg="${ed}"`)}
@@ -710,7 +710,7 @@
       S.pass = pass; S.h = res; S.sel = []; S.lug = {}; S.acepta = {}; S.emailRevisado = ''; S.emailSug = null; S.errores = {};
       S.datos = Object.assign({ nombre: '', marca: '', email: '', celular: '', instagram: '' }, res.datos || {});
       if (S.modoInicio === 'consultar') { go('registro'); return; }
-      if (res.registros.length) { go('registro'); toast(`¡Hola de nuevo! Ya tienes ${res.registros.length === 1 ? '1 edición' : res.registros.length + ' ediciones'}.`); return; }
+      if (res.registros.length) { go('registro'); toast(`Bienvenido de nuevo. Tienes ${res.registros.length === 1 ? '1 edición registrada' : res.registros.length + ' ediciones registradas'}.`); return; }
       iniciarEdiciones();
       toast(`¡Hola, homie!${res.categoria ? ' · ' + res.categoria : ''}`);
     } catch (e) {
