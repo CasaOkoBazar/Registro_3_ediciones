@@ -63,6 +63,7 @@
       getDisponibles: lectura((ed, categoria) => get(urlEdicion(ed), 'getDisponibles', { categoria })),
       getLugares:     lectura((ed, categoria, tamano, compartida, dia) => get(urlEdicion(ed), 'getLugares', { categoria, tamano, compartida: String(!!compartida), dia }), 'lista'),
       getMapa:        lectura((ed, categoria, tamano, compartida, dia) => get(urlEdicion(ed), 'getMapa', { categoria, tamano, compartida: String(!!compartida), dia }), 'lista'),
+      getZonas:       lectura((ed, categoria) => get(urlEdicion(ed), 'getZonas', { categoria })),
       getPrecio:      (ed, dia, tipo, compartida) => get(urlEdicion(ed), 'getPrecio', { dia, tipo, compartida: String(!!compartida) }),
       getCupos:       lectura(ed => get(urlEdicion(ed), 'getCupos')),
       guardarRegistro:    escritura((ed, form) => post(urlEdicion(ed), 'guardarRegistro', { form })),

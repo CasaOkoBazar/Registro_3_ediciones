@@ -38,8 +38,9 @@
   const maxEdiciones = () => Math.min(S.eds.length, maxBase() + aprobadas());
   const diasTxt = (d, ed) => d === 'ambos' ? `Sábado ${ed.diaSab} y domingo ${ed.diaDom} (ambos días)`
     : d === 'sabado' ? `Solo sábado ${ed.diaSab}` : `Solo domingo ${ed.diaDom}`;
-  const tipoMesaTxt = (tam, comp) => tam === 'chico' ? 'Mesa chica' : comp ? 'Media mesa (compartida)' : 'Mesa completa';
-  const detalleMesa = (tam, comp) => tam === 'chico' ? 'Mesa chica · sin compartir' : comp ? 'Mesa grande · media mesa, compartida' : 'Mesa grande · sin compartir';
+  const porZonas = ed => !!ed && ed.formato === 'zonas';
+  const tipoMesaTxt = (tam, comp, zona) => zona ? `Mesa completa · ${esc(zona)}` : tam === 'chico' ? 'Mesa chica' : comp ? 'Media mesa (compartida)' : 'Mesa completa';
+  const detalleMesa = (tam, comp, zona) => zona ? `${esc(zona)} · mesa completa` : tam === 'chico' ? 'Mesa chica · sin compartir' : comp ? 'Mesa grande · media mesa, compartida' : 'Mesa grande · sin compartir';
   const mesReal = (ed, d) => String(ed[d] || '').split(' de ')[1] || ed.mes.toLowerCase();
   const fechasCorto = ed => { const s = mesReal(ed, 'sabado'), d = mesReal(ed, 'domingo');
     return s === d ? `${ed.diaSab} y ${ed.diaDom} de ${d}` : `${ed.diaSab} de ${s} y ${ed.diaDom} de ${d}`; };
@@ -292,7 +293,7 @@
   }
 
   function lugarDe(ed) {
-    if (!S.lug[ed]) S.lug[ed] = { dia: 'ambos', tam: 'grande', comp: false, mesa: null, precio: null, disp: null, cupos: null, mapa: null,
+    if (!S.lug[ed]) S.lug[ed] = { dia: 'ambos', tam: 'grande', comp: false, zona: null, zonas: null, todas: null, mesa: null, precio: null, disp: null, cupos: null, mapa: null,
                                   cargando: true, uid: nuevoUid(), guardado: false, msg: '' };
     return S.lug[ed];
   }
@@ -328,8 +329,16 @@
     return cfgs[ed];
   }
   const PRECARGA_MS = 90000;
+  function verZona(L, nombre) {
+    const z = (L.zonas || []).find(x => x.nombre === nombre && x.libres > 0);
+    L.zona = z ? z.nombre : null; L.precio = z ? Number(z.precio) : null;
+    L.mapa = z ? L.todas.filter(m => m.zona === z.nombre) : null;
+    if (L.mesa && !(L.mapa || []).some(m => String(m.num) === String(L.mesa) && m.estado === 'libre')) L.mesa = null;
+  }
+  function ponerZonas(L, r) { L.zonas = r.zonas; L.todas = r.mapa; verZona(L, L.zona); }
   function pedirLugar(ed) {
     const L = lugarDe(ed), cat = S.h.grupo, op = { dia: L.dia, tam: L.tam, comp: L.comp };
+    if (porZonas(getEd(ed))) { const p = api.getZonas(ed, cat); p.catch(() => {}); return { t: Date.now(), op, p }; }
     const p = Promise.all([api.getDisponibles(ed, cat), api.getCupos(ed), configDe(ed),
       api.getMapa(ed, cat, op.tam, op.comp, op.dia), api.getPrecio(ed, op.dia, op.tam, op.comp)]);
     p.catch(() => {});
@@ -346,6 +355,7 @@
     const pre = L.pre && Date.now() - L.pre.t < PRECARGA_MS ? L.pre : pedirLugar(ed);
     L.pre = null; L.cargando = true; render();
     try {
+      if (porZonas(getEd(ed))) { ponerZonas(L, await pre.p); L.cargando = false; return render(); }
       const [disp, cupos, cfg, mapa, precio] = await pre.p;
       L.disp = disp; L.cupos = cupos; L.sizes = (cfg && cfg.sizes) || [];
       corregirOpciones(L);
@@ -373,7 +383,16 @@
     L.cargandoMapa = false; if (pintar) render();
   }
 
+  function controlesZona(e, L) {
+    return `
+      <label class="f" id="lblZona">Zona</label>
+      <div class="opt-row" role="group" aria-labelledby="lblZona">
+        ${(L.zonas || []).map((z, i) => `<button type="button" data-act="opt" data-arg="zona:${i}" aria-pressed="${L.zona === z.nombre}" ${z.libres ? '' : 'disabled'}>${esc(z.nombre)}<small>${z.libres ? money(z.precio) : 'Sin lugares'}</small></button>`).join('')}
+      </div>
+      <p class="help">El costo incluye una mesa grande completa, sábado ${e.diaSab} y domingo ${e.diaDom}.</p>`;
+  }
   function controlesLugar(ed, L) {
+    if (porZonas(getEd(ed))) return controlesZona(getEd(ed), L);
     const e = getEd(ed), o = opcionesValidas(L);
     const b = (grupo, val, txt, sub, ok, on) => `<button type="button" data-act="opt" data-arg="${grupo}:${val}" aria-pressed="${on}" ${ok ? '' : 'disabled'}>${txt}${sub ? `<small>${sub}</small>` : ''}</button>`;
     const sizes = {}; (L.sizes || []).forEach(s => { sizes[s.value] = s; });
@@ -402,6 +421,8 @@
   }
 
   function mapaHtml(ed, L, soloConsulta) {
+    const zonas = porZonas(getEd(ed));
+    if (zonas && !L.zona) return `<div class="map-wrap"><div class="empty">${(L.zonas || []).some(z => z.libres) ? 'Elige una zona para ver sus mesas.' : `<b>No quedan mesas libres${S.h.categoria ? ' de ' + esc(S.h.categoria) : ''} en esta edición.</b>`}</div></div>`;
     if (!L.mapa) return `<div class="map-wrap"><div class="empty">${spin} Cargando lugares…</div></div>`;
     const e = getEd(ed);
     const libres = L.mapa.filter(m => m.estado === 'libre');
@@ -417,7 +438,7 @@
       return `<button type="button" class="seat ${st} ${m.tam === 'chico' ? 'chico' : ''}" ${act} ${dis} aria-label="${lbl}" ${sel ? 'aria-pressed="true"' : ''}>${m.num}${tag ? `<span class="tag">${tag}</span>` : ''}</button>`;
     }).join('');
     return `<div class="map-wrap" style="--edc:${e.color}">
-      <div class="map-top"><span>Lugares · ${esc(e.mes)}</span><span>${L.cargandoMapa ? 'Actualizando lugares…' : `${libres.length} disponible${libres.length === 1 ? '' : 's'}`}</span></div>
+      <div class="map-top"><span>Lugares · ${esc(zonas ? L.zona : e.mes)}</span><span>${L.cargandoMapa ? 'Actualizando lugares…' : `${libres.length} disponible${libres.length === 1 ? '' : 's'}`}</span></div>
       <div class="map ${L.cargandoMapa ? 'loading' : ''}">${seats}</div>
       ${libres.length ? '' : `<div class="empty"><b>No quedan mesas libres${S.h.categoria ? ' de ' + esc(S.h.categoria) : ''} con esta combinación.</b><br>Prueba con otro día o tamaño.</div>`}
     </div>
@@ -426,8 +447,8 @@
       <span><i style="background:var(--y);border:2px solid var(--ink)"></i>Tu selección</span>
       <span><i style="background:#9c958a"></i>Ocupada</span>
       <span><i style="background:repeating-linear-gradient(135deg,#ece6da 0 4px,#d9d1c3 4px 8px)"></i>Otra categoría</span>
-      <span><i style="background:#ece6da"></i>No aplica</span>
-      <span><b>CH</b> chica${L.comp ? ' · <b>½</b> compartible' : ''}</span>
+      ${zonas ? '' : `<span><i style="background:#ece6da"></i>No aplica</span>
+      <span><b>CH</b> chica${L.comp ? ' · <b>½</b> compartible' : ''}</span>`}
     </div>`;
   }
 
@@ -445,13 +466,13 @@
         ${controlesLugar(ed, L)}
         ${mapaHtml(ed, L, false)}
         <div class="total-card" aria-live="polite">
-          <div class="line"><span>${L.mesa ? `<b>Mesa ${esc(L.mesa)}</b>` : '<span class="muted">Elige una mesa</span>'}</span><span class="small muted">${tipoMesaTxt(L.tam, L.comp)} · ${L.dia === 'ambos' ? 'ambos días' : L.dia === 'sabado' ? 'solo sábado' : 'solo domingo'}</span></div>
+          <div class="line"><span>${L.mesa ? `<b>Mesa ${esc(L.mesa)}</b>` : '<span class="muted">Elige una mesa</span>'}</span><span class="small muted">${porZonas(e) ? (L.zona ? esc(L.zona) : 'Mesa completa') : tipoMesaTxt(L.tam, L.comp)} · ${L.dia === 'ambos' ? 'ambos días' : L.dia === 'sabado' ? 'solo sábado' : 'solo domingo'}</span></div>
           <div class="line"><span>${pct == null ? 'Anticipo' : `Anticipo ${pct}%${sinReembolso(pct) ? ' · <span class="sin-r">sin reembolso</span>' : ''}`}</span><span class="num">${anticipo != null ? money(anticipo) : '—'}</span></div>
-          <div class="line big"><span>Costo total de la mesa</span><span class="num">${L.precio != null ? money(L.precio) : 'Sin precio'}</span></div>
+          <div class="line big"><span>Costo total de la mesa</span><span class="num">${L.precio != null ? money(L.precio) : porZonas(e) ? '—' : 'Sin precio'}</span></div>
         </div>`}
       <div class="sticky-actions"><div class="actions" style="margin-top:0">
         ${hayApartadas() ? '' : `<button class="btn ghost" type="button" data-act="go" data-arg="datos" ${S.busy ? 'disabled' : ''}>${ic('back')} Regresar</button>`}
-        ${btnBusy('apartar', L.mesa ? 'Apartar mesa y continuar' : 'Elige una mesa', 'y',
+        ${btnBusy('apartar', L.mesa ? 'Apartar mesa y continuar' : porZonas(e) && !L.zona ? 'Elige una zona' : 'Elige una mesa', 'y',
           `data-act="apartar" ${L.mesa && L.precio != null && !L.cargandoMapa ? '' : 'disabled'}`)}
       </div></div>
     </section>`;
@@ -503,7 +524,7 @@
       <h2>${S.pagoFlujo === 'registro' ? 'Aparta tu lugar con tu pago' : 'Sube tu comprobante'}</h2>
       ${S.pagoFlujo === 'registro' ? `<div class="msg ok"><div>${it.length > 1 ? '<b>Mesas reservadas.</b> Se confirmarán al momento de validar tu pago.' : '<b>Mesa reservada.</b> Se confirmará al momento de validar tu pago.'}</div></div>` : ''}
       <table class="sum-table" style="margin-top:12px"><tbody>
-        ${it.map(i => { const e = getEd(i.ed); return `<tr><td><b>${esc(e.mes)}</b> · Mesa ${esc(i.mesa)}<br><span class="small">${detalleMesa(i.tam, i.comp)}<br>${diasTxt(i.dia, e)}</span><br><span class="small muted">${i.tipo === 'anticipo' ? `Anticipo ${i.pct}% de ${money(i.total)}` : `Liquidación · total ${money(i.total)}`}</span>
+        ${it.map(i => { const e = getEd(i.ed); return `<tr><td><b>${esc(e.mes)}</b> · Mesa ${esc(i.mesa)}<br><span class="small">${detalleMesa(i.tam, i.comp, i.zona)}<br>${diasTxt(i.dia, e)}</span><br><span class="small muted">${i.tipo === 'anticipo' ? `Anticipo ${i.pct}% de ${money(i.total)}` : `Liquidación · total ${money(i.total)}`}</span>
           ${i.pagado ? `<br><span class="small muted">Se descuentan ${money(i.pagado)} que ya tenías pagados</span>` : ''}
           ${i.tipo === 'anticipo' && sinReembolso(i.pct) ? '<br><span class="chip sin-r">Sin reembolso</span>' : ''}</td><td class="num">${money(i.monto)}</td></tr>`; }).join('')}
         <tr class="total"><td>A pagar ahora</td><td class="num">${money(total)}</td></tr>
@@ -551,7 +572,7 @@
         ? `<div class="msg ok"><div>Tu lugar se confirmará al momento de validar tu pago.</div></div>`
         : '<div class="msg ok"><div>Tu anticipo ya quedó cubierto con lo que tenías pagado.</div></div>'}
       ${nuevos.map(i => { const e = getEd(i.ed), L = S.lug[i.ed]; return `<div class="reg-card" style="--c:${e.color}"><div class="reg-head">
-        <div><b class="fun" style="font-size:1.2rem">${esc(e.mes)}</b>${e.sede ? `<span class="small muted"> · ${esc(e.sede)}</span>` : ''}<br><span class="small"><b>${tipoMesaTxt(L.tam, L.comp)}</b><br>${diasTxt(L.dia, e)}</span>
+        <div><b class="fun" style="font-size:1.2rem">${esc(e.mes)}</b>${e.sede ? `<span class="small muted"> · ${esc(e.sede)}</span>` : ''}<br><span class="small"><b>${tipoMesaTxt(L.tam, L.comp, L.zona)}</b><br>${diasTxt(L.dia, e)}</span>
         <div style="margin-top:6px">${pctChip(i.pct)}</div></div>
         <div class="mesa-big"><span>Mesa</span><b>${esc(i.mesa)}</b></div></div>
         <div class="small" style="margin-top:8px">Total ${money(i.total)}${conPago && i.enviado ? ` · comprobante enviado por ${money(i.enviado)}` : ''}</div></div>`; }).join('')}
@@ -604,7 +625,7 @@
     else estado = `${faltante}`;
     return `<article class="reg-card" style="--c:${e.color}">
       <div class="reg-head"><div><b class="fun" style="font-size:1.25rem">${esc(e.mes)}</b><br>
-        <span class="small"><b>${tipoMesaTxt(r.tamano, r.compartida === 'si')}</b>${e.sede ? ` · ${esc(e.sede)}` : ''}<br>${diasTxt(r.dias, e)}</span>
+        <span class="small"><b>${tipoMesaTxt(r.tamano, r.compartida === 'si', r.zona)}</b>${e.sede ? ` · ${esc(e.sede)}` : ''}<br>${diasTxt(r.dias, e)}</span>
         <div style="margin-top:6px">${pctChip(r.anticipoPct)}</div></div>
         <div class="mesa-big"><span>Mesa</span><b>${esc(r.mesa)}</b></div></div>
       <ul class="pay-list">
@@ -771,6 +792,7 @@
       'Nombre': d.nombre.trim(), 'Marca': d.marca.trim(), 'Email': d.email.trim(), 'Num celular': d.celular, 'Instagram': d.instagram,
       'Días': L.dia, 'Tipo Mesa': L.tam, 'Mesa compartida': L.comp ? 'si' : 'no', 'Num mesa': String(L.mesa)
     };
+    if (porZonas(getEd(ed))) form['Zona'] = L.zona;
     let resp;
     try { resp = await api.guardarRegistro(ed, form); }
     catch (e) { console.error('[apartar]', e); resp = { ok: false, error: 'RED' }; }
@@ -795,7 +817,7 @@
     const items = S.sel.filter(id => S.lug[id] && S.lug[id].guardado).map(id => {
       const x = S.lug[id], anticipo = Math.ceil(x.total * x.pct / 100);
       return { ed: id, uid: x.uid, mesa: String(x.mesa), total: x.total, pct: x.pct, pagado: Math.min(x.pagado || 0, anticipo), yaPagado: x.pagado || 0,
-               monto: Math.max(0, anticipo - (x.pagado || 0)), tipo: 'anticipo', tam: x.tam, comp: x.comp, dia: x.dia };
+               monto: Math.max(0, anticipo - (x.pagado || 0)), tipo: 'anticipo', tam: x.tam, comp: x.comp, dia: x.dia, zona: x.zona };
     });
     if (!items.length) return irRegistro();
     if (!items.some(i => i.monto > 0)) {
@@ -925,6 +947,7 @@
     opt: arg => {
       const [g, v] = arg.split(':');
       const key = S.view === 'mapa' ? 'consulta_' + S.mapaEd : S.sel[S.li], L = lugarDe(key);
+      if (g === 'zona') { verZona(L, L.zonas[Number(v)].nombre); return render(); }
       if (g === 'dia') L.dia = v; if (g === 'tam') L.tam = v; if (g === 'comp') L.comp = v === 'si';
       if (L.tam === 'chico' || L.dia !== 'ambos') L.comp = false;
       corregirOpciones(L);
@@ -956,7 +979,7 @@
       const pagado = r.pagos.reduce((a, p) => a + Number(p.monto || 0), 0), anticipo = Math.ceil(r.total * r.anticipoPct / 100);
       const tipo = pagado < anticipo ? 'anticipo' : 'liquidacion';
       const monto = tipo === 'anticipo' ? anticipo - pagado : r.total - pagado;
-      await prepararPago([{ ed: r.edicion, uid: r.uid, mesa: r.mesa, total: r.total, pct: r.anticipoPct, pagado: tipo === 'anticipo' ? pagado : 0, yaPagado: pagado, monto, tipo, tam: r.tamano, comp: r.compartida === 'si', dia: r.dias }], 'liquidacion');
+      await prepararPago([{ ed: r.edicion, uid: r.uid, mesa: r.mesa, total: r.total, pct: r.anticipoPct, pagado: tipo === 'anticipo' ? pagado : 0, yaPagado: pagado, monto, tipo, tam: r.tamano, comp: r.compartida === 'si', dia: r.dias, zona: r.zona }], 'liquidacion');
     }),
     pedirTercera: ed => modalTercera(ed),
     enviarTercera: ed => conEspera('Enviando tu solicitud', async () => {
@@ -991,6 +1014,7 @@
     const key = 'consulta_' + S.mapaEd, L = lugarDe(key), ed = S.mapaEd, cat = S.h.grupo;
     L.cargando = true; render();
     try {
+      if (porZonas(getEd(ed))) { ponerZonas(L, await api.getZonas(ed, cat)); L.cargando = false; return render(); }
       const [disp, cupos, cfg] = await Promise.all([api.getDisponibles(ed, cat), api.getCupos(ed), configDe(ed)]);
       L.disp = disp; L.cupos = cupos; L.sizes = (cfg && cfg.sizes) || []; corregirOpciones(L);
       L.mapa = await api.getMapa(ed, cat, L.tam, L.comp, L.dia);
